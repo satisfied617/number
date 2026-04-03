@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도서관 대출증 조회 시스템</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --text: #1e293b; }
+        body { font-family: 'Pretendard', sans-serif; background-color: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .header { margin-bottom: 2rem; }
+        .header h1 { font-size: 1.5rem; margin: 0; color: var(--primary); letter-spacing: -0.5px; }
+        .header p { font-size: 0.9rem; color: #64748b; margin-top: 0.5rem; }
+        .search-box { position: relative; margin-bottom: 1rem; }
+        input { width: 100%; padding: 16px; border: 2px solid #e2e8f0; border-radius: 16px; font-size: 1.1rem; transition: all 0.2s; box-sizing: border-box; outline: none; text-align: center; }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37, 99, 233, 0.1); }
+        button { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 16px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: transform 0.1s, background 0.2s; }
+        button:active { transform: scale(0.98); background: #1d4ed8; }
+        #result { margin-top: 2rem; min-height: 120px; display: flex; flex-direction: column; justify-content: center; border-radius: 16px; transition: all 0.3s; }
+        .res-box { padding: 20px; border-radius: 16px; animation: slideUp 0.4s ease-out; }
+        .success { background: #eff6ff; border: 1px solid #bfdbfe; }
+        .fail { background: #fef2f2; border: 1px solid #fecaca; }
+        .id-tag { font-size: 0.9rem; color: #64748b; margin-bottom: 4px; }
+        .name-tag { font-size: 1.3rem; font-weight: bold; margin-bottom: 12px; }
+        .card-num { font-size: 2rem; font-weight: 800; color: var(--primary); letter-spacing: 2px; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h1>📖 대출증 번호 찾기</h1>
+        <p>이름 또는 학년-반-번호를 입력하세요.</p>
+    </div>
+    
+    <div class="search-box">
+        <input type="text" id="sInput" placeholder="예: 홍길동 또는 1-1-1" onkeyup="if(window.event.keyCode==13){doSearch()}">
+    </div>
+    <button onclick="doSearch()">조회하기</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    // 엑셀 파일에서 기계적으로 100% 동일하게 추출된 데이터입니다.
+    const data = [
+        {id: "1-1-1", name: "강연우", card: "6618A"},
+        {id: "1-1-2", name: "금봄희", card: "5589L"},
+        {id: "1-1-3", name: "김찬이", card: "5897S"},
+        {id: "1-1-4", name: "민솔", card: "0312N"},
+        {id: "1-1-5", name: "박보경", card: "1236P"},
+        {id: "1-1-6", name: "박서준", card: "5179I"},
+        {id: "1-1-7", name: "서정우", card: "3776D"},
+        {id: "1-1-8", name: "양윤수", card: "3467X"},
+        {id: "1-1-9", name: "양윤호", card: "8381L"},
+        {id: "1-1-10", name: "이윤건", card: "1894U"},
+        {id: "1-1-11", name: "이하준", card: "2765S"},
+        {id: "1-1-12", name: "장은율", card: "7857I"},
+        {id: "1-1-13", name: "정주비", card: "7538R"},
+        {id: "1-1-14", name: "최인범", card: "1871V"},
+        {id: "1-1-15", name: "한도윤", card: "0636G"},
+        {id: "1-2-1", name: "김민주", card: "2688E"},
+        {id: "1-2-2", name: "김세원", card: "7885I"},
+        {id: "1-2-3", name: "김소은", card: "5736B"},
+        {id: "1-2-4", name: "김수혁", card: "0050O"},
+        {id: "1-2-5", name: "김은찬", card: "7480D"},
+        {id: "1-2-6", name: "김찬", card: "3279R"},
+        {id: "1-2-7", name: "문하진", card: "9873W"},
+        {id: "1-2-8", name: "박지호", card: "4732M"},
+        {id: "1-2-9", name: "서로이", card: "6469M"},
+        {id: "1-2-10", name: "신지훈", card: "1009N"},
+        {id: "1-2-11", name: "이도영", card: "3131S"},
+        {id: "1-2-12", name: "최시은", card: "3371U"},
+        {id: "1-2-13", name: "최아영", card: "4676O"},
+        {id: "1-2-14", name: "한자윤", card: "0696X"},
+        {id: "2-1-1", name: "김고운", card: "9834L"},
+        {id: "2-1-2", name: "김나린", card: "7668W"},
+        {id: "2-1-3", name: "김민재", card: "6125O"},
+        {id: "2-1-4", name: "김승빈", card: "3886I"},
+        {id: "2-1-5", name: "노윤아", card: "2393G"},
+        {id: "2-1-6", name: "박담희", card: "5744E"},
+        {id: "2-1-7", name: "박루아", card: "5147A"},
+        {id: "2-1-8", name: "박윤", card: "6300A"},
+        {id: "2-1-9", name: "백주안", card: "0596H"},
+        {id: "2-1-10", name: "서재이", card: "3386V"},
+        {id: "2-1-11", name: "성주환", card: "4454H"},
+        {id: "2-1-12", name: "오유준", card: "2950R"},
+        {id: "2-1-13", name: "이수호", card: "1439J"},
+        {id: "2-1-14", name: "임주희", card: "4078K"},
+        {id: "2-1-15", name: "장서아", card: "3370W"},
+        {id: "2-1-16", name: "전도하", card: "7021X"},
+        {id: "2-2-1", name: "강윤슬", card: "6074P"},
+        {id: "2-2-2", name: "강주원", card: "1530J"},
+        {id: "2-2-3", name: "김다온", card: "4911Z"},
+        {id: "2-2-4", name: "김민우", card: "3774P"},
+        {id: "2-2-5", name: "김소율", card: "5832I"},
+        {id: "2-2-6", name: "김지산", card: "0012T"},
+        {id: "2-2-7", name: "김현서", card: "0875C"},
+        {id: "2-2-8", name: "모상준", card: "3558O"},
+        {id: "2-2-9", name: "박루한", card: "8349C"},
+        {id: "2-2-10", name: "박선우", card: "1588V"},
+        {id: "2-2-11", name: "박선율", card: "5175Q"},
+        {id: "2-2-12", name: "유상우", card: "4997P"},
+        {id: "2-2-13", name: "이승훈", card: "7731J"},
+        {id: "2-2-14", name: "이은선", card: "1346X"},
+        {id: "2-2-15", name: "이지안", card: "7575X"},
+        {id: "2-2-16", name: "최시우", card: "3094C"},
+        {id: "3-1-1", name: "강효림", card: "5901D"},
+        {id: "3-1-2", name: "김가영", card: "3610F"},
+        {id: "3-1-3", name: "김기태", card: "4277Y"},
+        {id: "3-1-4", name: "김도율", card: "0807M"},
+        {id: "3-1-5", name: "김명희", card: "6163C"},
+        {id: "3-1-6", name: "김민재", card: "5088U"},
+        {id: "3-1-7", name: "김연아", card: "7037D"},
+        {id: "3-1-8", name: "김지훈", card: "7149V"},
+        {id: "3-1-9", name: "박소율", card: "7449F"},
+        {id: "3-1-10", name: "백경림", card: "6004J"},
+        {id: "3-1-11", name: "안정현", card: "5027B"},
+        {id: "3-1-12", name: "이상호", card: "4959J"},
+        {id: "3-1-13", name: "이연아", card: "2249Q"},
+        {id: "3-1-14", name: "이한솔", card: "9803T"},
+        {id: "3-1-15", name: "조희성", card: "4271K"},
+        {id: "3-1-16", name: "홍라희", card: "8273B"},
+        {id: "3-2-1", name: "김규빈", card: "2187R"},
+        {id: "3-2-2", name: "김민서", card: "7879O"},
+        {id: "3-2-3", name: "김 별", card: "9625K"},
+        {id: "3-2-4", name: "김유진", card: "7192I"},
+        {id: "3-2-5", name: "김태우", card: "5381E"},
+        {id: "3-2-6", name: "박범준", card: "9594N"},
+        {id: "3-2-7", name: "송이슬", card: "3425J"},
+        {id: "3-2-8", name: "양하율", card: "4635Y"},
+        {id: "3-2-9", name: "우보림", card: "6555L"},
+        {id: "3-2-10", name: "이지우", card: "4204J"},
+        {id: "3-2-11", name: "이하준", card: "5302J"},
+        {id: "3-2-12", name: "최시현", card: "1276O"},
+        {id: "3-2-13", name: "최인겸", card: "4206S"},
+        {id: "3-2-14", name: "한지우", card: "1462U"},
+        {id: "3-2-15", name: "홍시원", card: "6152H"},
+        {id: "3-2-16", name: "정이루", card: "8827J"},
+        {id: "4-1-1", name: "강선우", card: "JS00001"},
+        {id: "4-1-2", name: "김규린", card: "JS00002"},
+        {id: "4-1-3", name: "김도은", card: "JS00003"},
+        {id: "4-1-4", name: "김석현", card: "JS00004"},
+        {id: "4-1-5", name: "문종성", card: "5875L"},
+        {id: "4-1-6", name: "문하윤", card: "JS00008"},
+        {id: "4-1-7", name: "박민서", card: "JS00035"},
+        {id: "4-1-8", name: "박성재", card: "JS00009"},
+        {id: "4-1-9", name: "박시우", card: "JS00011"},
+        {id: "4-1-10", name: "백재훈", card: "JS00012"},
+        {id: "4-1-11", name: "송시혁", card: "JS00014"},
+        {id: "4-1-12", name: "안도경", card: "JS00015"},
+        {id: "4-1-13", name: "이서우", card: "JS00043"},
+        {id: "4-1-14", name: "이서은", card: "JS00044"},
+        {id: "4-1-15", name: "이성민", card: "JS00045"},
+        {id: "4-1-16", name: "이시우", card: "JS00047"},
+        {id: "4-1-17", name: "장하율", card: "JS00049"},
+        {id: "4-1-18", name: "정찬율", card: "JS00024"},
+        {id: "4-1-19", name: "최선영", card: "JS00061"},
+        {id: "4-1-20", name: "최은우", card: "JS00052"},
+        {id: "4-2-1", name: "금건희", card: "JS00028"},
+        {id: "4-2-2", name: "김라율", card: "JS00029"},
+        {id: "4-2-3", name: "김윤채", card: "JS00031"},
+        {id: "4-2-4", name: "김지율", card: "JS00005"},
+        {id: "4-2-5", name: "김태헌", card: "JS00032"},
+        {id: "4-2-6", name: "김하람", card: "JS00033"},
+        {id: "4-2-8", name: "문하윤", card: "JS00034"},
+        {id: "4-2-9", name: "박세현", card: "JS00036"},
+        {id: "4-2-10", name: "박재혁", card: "JS00037"},
+        {id: "4-2-11", name: "양민호", card: "JS00038"},
+        {id: "4-2-12", name: "양예성", card: "JS00016"},
+        {id: "4-2-13", name: "양하준", card: "JS00041"},
+        {id: "4-2-14", name: "우시우", card: "JS00017"},
+        {id: "4-2-15", name: "이다진", card: "JS00042"},
+        {id: "4-2-16", name: "이서연", card: "JS00021"},
+        {id: "4-2-17", name: "이해온", card: "JS00022"},
+        {id: "4-2-18", name: "임예준", card: "JS00060"},
+        {id: "4-2-19", name: "최은우", card: "JS00027"},
+        {id: "4-2-20", name: "황은서", card: "JS00053"},
+        {id: "5-1-1", name: "강지훈", card: "JS00079"},
+        {id: "5-1-2", name: "고은빈", card: "JS00118"},
+        {id: "5-1-5", name: "김상휘", card: "JS00139"},
+        {id: "5-1-6", name: "김시연", card: "JS00054"},
+        {id: "5-1-7", name: "김예린", card: "4761H"},
+        {id: "5-1-8", name: "김주원", card: "JS00324"},
+        {id: "5-1-9", name: "김지후", card: "JS00327"},
+        {id: "5-1-10", name: "김하준", card: "JS00290"},
+        {id: "5-1-11", name: "모은비", card: "JS00292"},
+        {id: "5-1-12", name: "문하영", card: "JS00336"},
+        {id: "5-1-14", name: "양주하", card: "JS00296"},
+        {id: "5-1-16", name: "이윤도", card: "JS00382"},
+        {id: "5-1-17", name: "이재호", card: "JS00299"},
+        {id: "5-1-18", name: "임로하", card: "JS00300"},
+        {id: "5-1-19", name: "정태연", card: "JS00055"},
+        {id: "5-1-20", name: "최건우", card: "JS00303"},
+        {id: "5-1-21", name: "최윤서", card: "JS00388"},
+        {id: "5-1-23", name: "최준환", card: "JS00304"},
+        {id: "5-1-24", name: "황예준", card: "JS00305"},
+        {id: "5-2-1", name: "강여울", card: "JS00059"},
+        {id: "5-2-2", name: "김도연", card: "JS00130"},
+        {id: "5-2-3", name: "김도윤", card: "JS00306"},
+        {id: "5-2-4", name: "김수호", card: "JS00311"},
+        {id: "5-2-6", name: "문주원", card: "JS00331"},
+        {id: "5-2-7", name: "박사랑", card: "JS00293"},
+        {id: "5-2-8", name: "박소윤", card: "JS00345"},
+        {id: "5-2-9", name: "박지현", card: "2541H"},
+        {id: "5-2-10", name: "백재민", card: "5682Z"},
+        {id: "5-2-12", name: "송지우", card: "8016K"},
+        {id: "5-2-14", name: "신지웅", card: "JS00295"},
+        {id: "5-2-15", name: "안시현", card: "2118P"},
+        {id: "5-2-16", name: "양하늘", card: "JS00373"},
+        {id: "5-2-17", name: "오지현", card: "JS00298"},
+        {id: "5-2-18", name: "이민호", card: "JS00375"},
+        {id: "5-2-19", name: "이선준", card: "JS00376"},
+        {id: "5-2-20", name: "이영호", card: "JS00378"},
+        {id: "5-2-21", name: "이태영", card: "JS00383"},
+        {id: "5-2-22", name: "정도윤", card: "JS00301"},
+        {id: "5-2-23", name: "최선형", card: "JS00386"},
+        {id: "5-2-24", name: "황은솔", card: "JS00390"},
+        {id: "6-1-1", name: "고희경", card: "JS00261"},
+        {id: "6-1-2", name: "김다영", card: "JS00241"},
+        {id: "6-1-3", name: "김도연", card: "3228G"},
+        {id: "6-1-4", name: "김동하", card: "JS00040"},
+        {id: "6-1-5", name: "박수현", card: "JS00106"},
+        {id: "6-1-6", name: "빈하연", card: "JS00268"},
+        {id: "6-1-7", name: "송시열", card: "JS00245"},
+        {id: "6-1-8", name: "송예린", card: "JS00247"},
+        {id: "6-1-9", name: "양민아", card: "JS00272"},
+        {id: "6-1-10", name: "유다경", card: "JS00142"},
+        {id: "6-1-11", name: "이다찬", card: "JS00149"},
+        {id: "6-1-12", name: "이윤준", card: "JS00283"},
+        {id: "6-1-13", name: "이지우", card: "JS00255"},
+        {id: "6-1-15", name: "장민화", card: "3972J"},
+        {id: "6-1-16", name: "정찬영", card: "JS00285"},
+        {id: "6-1-17", name: "최선우", card: "JS00239"},
+        {id: "6-2-1", name: "권희원", card: "JS00020"},
+        {id: "6-2-2", name: "김수현", card: "JS00046"},
+        {id: "6-2-3", name: "김태양", card: "JS00077"},
+        {id: "6-2-4", name: "김하은", card: "JS00244"},
+        {id: "6-2-5", name: "박준범", card: "JS00266"},
+        {id: "6-2-6", name: "박찬유", card: "JS00267"},
+        {id: "6-2-7", name: "손해찬", card: "JS00116"},
+        {id: "6-2-8", name: "송태은", card: "JS00248"},
+        {id: "6-2-9", name: "양서은", card: "JS00250"},
+        {id: "6-2-10", name: "양수진", card: "JS00251"},
+        {id: "6-2-11", name: "이기호", card: "JS00254"},
+        {id: "6-2-14", name: "정현명", card: "JS00189"},
+        {id: "6-2-15", name: "최다연", card: "JS00259"},
+        {id: "6-2-16", name: "최소민", card: "JS00286"},
+        {id: "6-2-17", name: "최소윤", card: "JS00287"},
+        {id: "6-3-2", name: "김태림", card: "JS00265"},
+        {id: "6-3-3", name: "김태민", card: "JS00243"},
+        {id: "6-3-4", name: "박나현", card: "JS00104"},
+        {id: "6-3-5", name: "박채림", card: "JS00112"},
+        {id: "6-3-6", name: "선혜원", card: "JS00270"},
+        {id: "6-3-7", name: "송예나", card: "JS00246"},
+        {id: "6-3-8", name: "신지인", card: "JS00271"},
+        {id: "6-3-9", name: "양민호", card: "JS00249"},
+        {id: "6-3-10", name: "양예원", card: "JS00134"},
+        {id: "6-3-11", name: "우진성", card: "JS00273"},
+        {id: "6-3-12", name: "유원산", card: "JS00252"},
+        {id: "6-3-13", name: "윤지인", card: "JS00253"},
+        {id: "6-3-14", name: "이유빈", card: "JS00282"},
+        {id: "6-3-16", name: "추명제", card: "JS00288"},
+        {id: "6-3-17", name: "형태희", card: "JS00240"},
+        {id: "5-1-3", name: "김동률", card: "JS00132"},
+        {id: "5-1-4", name: "김민서", card: "2699L"},
+        {id: "5-1-13", name: "성윤주", card: "JS00346"},
+        {id: "5-1-15", name: "이슬", card: "JS00377"},
+        {id: "5-1-22", name: "최윤호", card: "JS00389"},
+        {id: "5-2-5", name: "김지혜", card: "JS00144"},
+        {id: "5-2-11", name: "송민솔", card: "JS00352"},
+        {id: "5-2-13", name: "신민지", card: "JS00294"},
+        {id: "6-1-14", name: "장명지", card: "JS00176"},
+        {id: "6-2-12", name: "이다희", card: "JS00279"},
+        {id: "6-2-13", name: "이시아", card: "JS00153"},
+        {id: "6-3-1", name: "김세하", card: "JS00242"},
+        {id: "6-3-15", name: "임로빈", card: "JS00284"}
+    ];
+
+    function doSearch() {
+        const query = document.getElementById('sInput').value.trim();
+        const resDiv = document.getElementById('result');
+        if(!query) return;
+
+        const student = data.find(s => s.id === query || s.name === query);
+        
+        if(student) {
+            resDiv.innerHTML = `
+                <div class="res-box success">
+                    <div class="id-tag">${student.id}</div>
+                    <div class="name-tag">${student.name} 학생</div>
+                    <div class="card-num">${student.card}</div>
+                </div>`;
+        } else {
+            resDiv.innerHTML = `
+                <div class="res-box fail">
+                    <div class="name-tag">조회 결과 없음</div>
+                    <div class="id-tag">입력하신 정보를 다시 확인해 주세요.</div>
+                </div>`;
+        }
+    }
+</script>
+
+</body>
+</html>
